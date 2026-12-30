@@ -13,6 +13,7 @@ EnvironmentFile=-/etc/mb-server.env
 ExecStart=/usr/bin/mb-server serve -listen ${MB_SERVER_LISTEN} -db /var/lib/mb-server/mb.db
 User=mb-server
 Group=mb-server
+StateDirectory=mb-server
 Restart=on-failure
 RestartSec=5
 CapabilityBoundingSet=

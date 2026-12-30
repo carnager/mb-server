@@ -52,7 +52,7 @@ next:
 			continue
 		}
 		for i, table := range tables {
-			for id, n := range q.s.names[table] {
+			for id, n := range q.mem.names[table] {
 				if s, _ := n.name.(string); strings.ToLower(s) == name {
 					out[i] = append(out[i], id)
 					continue next
@@ -176,7 +176,7 @@ func (q *request) linked(what string, form url.Values, by string) int64 {
 // many there are.
 func (q *request) pageOf(query string, arg any, limit, offset int) ([]int64, int) {
 	key := listKey{query, arg}
-	list, ok := q.s.lists.get(key)
+	list, ok := q.mem.lists.get(key)
 	if !ok {
 		list = []int64{}
 		q.each(query, []any{arg}, func(scan scanner) {
@@ -185,7 +185,7 @@ func (q *request) pageOf(query string, arg any, limit, offset int) ([]int64, int
 			list = append(list, id)
 		})
 		if q.err == nil && len(list) > limit {
-			q.s.lists.put(key, list)
+			q.mem.lists.put(key, list)
 		}
 	}
 	total := len(list)

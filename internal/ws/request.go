@@ -16,6 +16,7 @@ import (
 type request struct {
 	ctx      context.Context
 	s        *Server
+	mem      *memory
 	tx       *sql.Tx
 	err      error
 	inc      map[string]bool
@@ -33,7 +34,7 @@ type key struct {
 }
 
 func newRequest(ctx context.Context, s *Server) *request {
-	return &request{ctx: ctx, s: s, inc: map[string]bool{}, credits: map[int64][]creditName{},
+	return &request{ctx: ctx, s: s, mem: s.mem.Load(), inc: map[string]bool{}, credits: map[int64][]creditName{},
 		artists: map[int64]*entity{}, extras: map[key]*extra{}, rels: map[key][]*relation{}}
 }
 
@@ -155,11 +156,11 @@ func (q *request) find(typ, mbid string) int64 {
 	return id
 }
 
-func (s *Server) name(table string, id sql.NullInt64) named {
+func (m *memory) name(table string, id sql.NullInt64) named {
 	if !id.Valid {
 		return named{}
 	}
-	return s.names[table][id.Int64]
+	return m.names[table][id.Int64]
 }
 
 func str(s sql.NullString) any {

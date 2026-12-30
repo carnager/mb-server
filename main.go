@@ -11,16 +11,23 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"mb-server/internal/importer"
+	"mb-server/internal/replicate"
 	"mb-server/internal/ws"
 )
 
 const usage = `Usage:
   mb-server import [-dumps data/dumps] [-db data/mb.db]   build the database from dump files
-  mb-server serve  [-listen 127.0.0.1:5000] [-db data/mb.db]   answer API requests
+  mb-server serve  [-listen 127.0.0.1:5000] [-db data/mb.db] [-token data/token]   answer API requests
+
+With a MetaBrainz access token in the token file, serve keeps the database up
+to date every hour.
 `
 
 func main() {
@@ -41,8 +48,12 @@ func main() {
 		err = importer.Run(ctx, *dumps, *db)
 	case "serve":
 		listen := fs.String("listen", "127.0.0.1:5000", "address to listen on")
+		token := fs.String("token", "", "file with the MetaBrainz access token for hourly updates (default: token next to the database)")
 		fs.Parse(os.Args[2:])
-		err = serve(ctx, *listen, *db)
+		if *token == "" {
+			*token = filepath.Join(filepath.Dir(*db), "token")
+		}
+		err = serve(ctx, *listen, *db, *token)
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -52,12 +63,33 @@ func main() {
 	}
 }
 
-func serve(ctx context.Context, listen, db string) error {
+func serve(ctx context.Context, listen, db, tokenFile string) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var up *replicate.Updater
+	token, err := os.ReadFile(tokenFile)
+	switch {
+	case err == nil:
+		if up, err = replicate.Open(ctx, db, strings.TrimSpace(string(token))); err != nil {
+			return fmt.Errorf("%s: %w", db, err)
+		}
+		defer up.Close()
+	case errors.Is(err, os.ErrNotExist):
+		log.Printf("no hourly updates: there is no token in %s", tokenFile)
+	default:
+		return err
+	}
 	s, err := ws.Open(ctx, db)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
+	if up != nil {
+		var updates sync.WaitGroup
+		updates.Go(func() { up.Run(ctx, s.Reload) })
+		defer updates.Wait()
+		defer stop()
+	}
 	srv := &http.Server{Addr: listen, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

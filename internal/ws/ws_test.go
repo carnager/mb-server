@@ -81,6 +81,13 @@ var fixture = map[string][]row{
 
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	_, srv := serveFile(t, importFixture(t))
+	return srv
+}
+
+// importFixture returns the path of a database with the fixture in it.
+func importFixture(t *testing.T) string {
+	t.Helper()
 	if _, err := exec.LookPath("bzip2"); err != nil {
 		t.Skip("bzip2 not installed")
 	}
@@ -128,6 +135,7 @@ func newServer(t *testing.T) *httptest.Server {
 			w.Write([]byte(s))
 		}
 		add("SCHEMA_SEQUENCE", "31\n")
+		add("REPLICATION_SEQUENCE", "7\n")
 		if i == 0 {
 			for n, s := range texts {
 				if strings.HasPrefix(n, "cover_art") {
@@ -151,6 +159,11 @@ func newServer(t *testing.T) *httptest.Server {
 	if err := importer.Run(context.Background(), dir, db); err != nil {
 		t.Fatal(err)
 	}
+	return db
+}
+
+func serveFile(t *testing.T, db string) (*Server, *httptest.Server) {
+	t.Helper()
 	s, err := Open(context.Background(), db)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +171,7 @@ func newServer(t *testing.T) *httptest.Server {
 	s.trace = func(query string, args []any) { checkPlan(t, s, query, args) }
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { srv.Close(); s.Close() })
-	return srv
+	return s, srv
 }
 
 var scans = regexp.MustCompile(`^SCAN (\w+)`)
@@ -178,7 +191,7 @@ func checkPlan(t *testing.T, s *Server, query string, args []any) {
 		if err := rows.Scan(&a, &b, &c, &detail); err != nil {
 			t.Error(err)
 		}
-		if m := scans.FindStringSubmatch(detail); m != nil && !slices.Contains([]string{"json_each", "ids", "up", "CONSTANT", "link_type", "c", "s"}, m[1]) {
+		if m := scans.FindStringSubmatch(detail); m != nil && !slices.Contains([]string{"json_each", "ids", "up", "CONSTANT", "link_type", "link_attribute_type", "c", "s"}, m[1]) {
 			t.Errorf("%s in %s", detail, query)
 		}
 	}

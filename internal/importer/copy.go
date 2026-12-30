@@ -78,7 +78,7 @@ func parseField(kind byte, f []byte) (any, error) {
 		}
 		return string(f[1 : len(f)-1]), nil
 	}
-	return unescape(f), nil
+	return Unescape(f), nil
 }
 
 // ParseUUID turns the dashed form into its 16 bytes.
@@ -93,7 +93,8 @@ func ParseUUID(s string) ([]byte, error) {
 	return b, nil
 }
 
-func unescape(f []byte) string {
+// Unescape reads the backslashes of a COPY field.
+func Unescape(f []byte) string {
 	if bytes.IndexByte(f, '\\') < 0 {
 		return string(f)
 	}

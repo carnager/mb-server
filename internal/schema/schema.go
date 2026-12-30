@@ -21,6 +21,7 @@ const (
 	UUID   = 'u' // stored as a 16-byte blob
 	Bool   = 'b' // stored as 0 or 1
 	Array  = 'a' // integer array, stored as "1,2,3"
+	Time   = 's' // stored as text the way PostgreSQL writes it, which sorts
 	Ignore = '-' // present in the dump, not stored
 )
 
@@ -72,7 +73,7 @@ func (t Table) Create() string {
 	for _, c := range t.Stored() {
 		typ := "INTEGER"
 		switch c.Kind {
-		case Text, Array:
+		case Text, Array, Time:
 			typ = "TEXT"
 		case UUID:
 			typ = "BLOB"
@@ -151,23 +152,32 @@ const TOCBuckets = 6
 // the official server. Only media with all track lengths are listed. disc says
 // whether the format can have disc IDs, which digital releases cannot.
 func Derived() []string {
-	var cols, sums []string
+	var cols []string
 	for i := 1; i <= TOCBuckets; i++ {
 		cols = append(cols, fmt.Sprintf("d%d INTEGER NOT NULL", i))
-		sums = append(sums, fmt.Sprintf("sum(iif(bucket = %d, length, 0))", i-1))
 	}
 	return []string{
 		"CREATE TABLE medium_toc (tracks INTEGER NOT NULL, " + strings.Join(cols, ", ") +
 			", medium INTEGER NOT NULL, disc INTEGER NOT NULL, PRIMARY KEY (tracks, d1, medium)) WITHOUT ROWID",
-		fmt.Sprintf(`INSERT INTO medium_toc SELECT n, %s, medium, disc FROM (
+		"CREATE INDEX medium_toc_medium ON medium_toc (medium)",
+		discRows(""),
+	}
+}
+
+// discRows fills medium_toc from the tracks t that where, if any, selects.
+func discRows(where string) string {
+	var sums []string
+	for i := range TOCBuckets {
+		sums = append(sums, fmt.Sprintf("sum(iif(bucket = %d, length, 0))", i))
+	}
+	return fmt.Sprintf(`INSERT INTO medium_toc SELECT n, %s, medium, disc FROM (
 			SELECT medium, disc, length, n, iif(n < %[2]d, i, i * %[2]d / n) AS bucket FROM (
 				SELECT t.medium, ifnull(f.has_discids, 1) AS disc, t.length, count(*) OVER (PARTITION BY t.medium) AS n,
 					row_number() OVER (PARTITION BY t.medium ORDER BY t.position) - 1 AS i
 				FROM track t JOIN medium m ON m.id = t.medium LEFT JOIN medium_format f ON f.id = m.format
-				WHERE t.position > 0 AND NOT t.is_data_track))
+				WHERE t.position > 0 AND NOT t.is_data_track%[3]s))
 			GROUP BY medium HAVING count(length) = n AND n <= 99 AND sum(length) < 4800000
-			ORDER BY 1, 2, medium`, strings.Join(sums, ", "), TOCBuckets),
-	}
+			ORDER BY 1, 2, medium`, strings.Join(sums, ", "), TOCBuckets, where)
 }
 
 // Each name in the search tables stands between these words, so that a search
@@ -184,26 +194,54 @@ const (
 // names the artist was credited as. release_search has the title, and as
 // artist the credit as printed and the names of the artists in it.
 func Search() []string {
-	name := func(expr string) string { return "'" + NameStart + " ' || " + expr + " || ' " + NameEnd + "'" }
 	create := func(table, columns string) string {
 		return "CREATE VIRTUAL TABLE " + table + " USING fts5(" + columns + `, content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2")`
 	}
 	return []string{
 		create("artist_search", "name, other"),
-		"INSERT INTO artist_search (rowid, name, other) SELECT a.id, " + name("a.name") + `, (
-			SELECT group_concat(` + name("n") + `, ' ') FROM (
-				SELECT a.sort_name AS n
-				UNION SELECT l.name FROM artist_alias l WHERE l.artist = a.id
-				UNION SELECT l.sort_name FROM artist_alias l WHERE l.artist = a.id
-				UNION SELECT c.name FROM artist_credit_name c WHERE c.artist = a.id)
-			WHERE n <> a.name) FROM artist a`,
+		artistRows(""),
 		"INSERT INTO artist_search (artist_search) VALUES ('optimize')",
 		create("release_search", "title, artist"),
-		"INSERT INTO release_search (rowid, title, artist) SELECT r.id, " + name("r.name") + ", " + name("c.name") + ` || ifnull((
-			SELECT ' ' || group_concat(` + name("n") + `, ' ') FROM (
-				SELECT DISTINCT a.name AS n FROM artist_credit_name acn CROSS JOIN artist a ON a.id = acn.artist WHERE acn.artist_credit = c.id)
-			WHERE n <> c.name), '')
-			FROM release r CROSS JOIN artist_credit c ON c.id = r.artist_credit`,
+		releaseRows(""),
 		"INSERT INTO release_search (release_search) VALUES ('optimize')",
+	}
+}
+
+func searchName(expr string) string {
+	return "'" + NameStart + " ' || " + expr + " || ' " + NameEnd + "'"
+}
+
+func artistRows(where string) string {
+	return "INSERT INTO artist_search (rowid, name, other) SELECT a.id, " + searchName("a.name") + `, (
+		SELECT group_concat(` + searchName("n") + `, ' ') FROM (
+			SELECT a.sort_name AS n
+			UNION SELECT l.name FROM artist_alias l WHERE l.artist = a.id
+			UNION SELECT l.sort_name FROM artist_alias l WHERE l.artist = a.id
+			UNION SELECT c.name FROM artist_credit_name c WHERE c.artist = a.id)
+		WHERE n <> a.name) FROM artist a` + where
+}
+
+func releaseRows(where string) string {
+	return "INSERT INTO release_search (rowid, title, artist) SELECT r.id, " + searchName("r.name") + ", " + searchName("c.name") + ` || ifnull((
+		SELECT ' ' || group_concat(` + searchName("n") + `, ' ') FROM (
+			SELECT DISTINCT a.name AS n FROM artist_credit_name acn CROSS JOIN artist a ON a.id = acn.artist WHERE acn.artist_credit = c.id)
+		WHERE n <> c.name), '')
+		FROM release r CROSS JOIN artist_credit c ON c.id = r.artist_credit` + where
+}
+
+// Changed are the temporary tables, each with a column id, that name what
+// Refresh brings up to date.
+var Changed = []string{"changed_medium", "changed_artist", "changed_release"}
+
+// Refresh returns the statements that recompute the rows of the derived and
+// search tables for the media, artists and releases in the Changed tables.
+func Refresh() []string {
+	return []string{
+		"DELETE FROM medium_toc WHERE medium IN (SELECT id FROM changed_medium)",
+		discRows(" AND t.medium IN (SELECT id FROM changed_medium)"),
+		"DELETE FROM artist_search WHERE rowid IN (SELECT id FROM changed_artist)",
+		artistRows(" WHERE a.id IN (SELECT id FROM changed_artist)"),
+		"DELETE FROM release_search WHERE rowid IN (SELECT id FROM changed_release)",
+		releaseRows(" WHERE r.id IN (SELECT id FROM changed_release)"),
 	}
 }

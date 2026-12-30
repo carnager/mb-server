@@ -16,7 +16,7 @@ There is no website, no accounts, no editing and no XML.
 | `release-group?artist=`, `release?artist=`, `release?release-group=` with `type`, `status`, `limit` and `offset` | done |
 | `discid/<id>`, with `toc=` as a fallback by track lengths (`media-format=all` adds digital releases); no CD stubs | done |
 | `artist?query=`, `release?query=` | done |
-| Hourly updates | planned |
+| Hourly updates | done |
 
 All paths are below `/ws/2/`. What the server cannot answer, it refuses with
 status 400 instead of leaving something out.
@@ -50,6 +50,20 @@ Then:
 An import writes to `data/mb.db.importing` and replaces `data/mb.db` only when
 it is complete. Restart the server afterwards. The dumps can be deleted.
 
+## Hourly updates
+
+MetaBrainz publishes what changed every hour. Downloading that needs an access
+token, free for personal use: sign up as a non-commercial user at
+<https://metabrainz.org/supporters/account-type>, then create the token on
+<https://metabrainz.org/profile>. Put it into a file named `token` next to the
+database and restart the server, which then looks for updates every half hour.
+An hour of changes takes a few seconds, and lookups go on meanwhile.
+
+An update is applied as a whole or not at all, and after a pause the server
+catches up from where it was. Only a new MusicBrainz schema, about once a year,
+needs a newer mb-server and a new import; until then the log says so and the
+data stays as it is.
+
 ## As a service
 
 The Arch package `mb-server-git` (`packaging/arch`) brings a system service with
@@ -57,6 +71,7 @@ its data in `/var/lib/mb-server`. Import as its user, or put a finished `mb.db`
 there, then start it:
 
     sudo -u mb-server mb-server import -dumps /path/to/dumps -db /var/lib/mb-server/mb.db
+    sudo install -o mb-server -m 600 /path/to/token /var/lib/mb-server/token
     sudo systemctl enable --now mb-server
 
 It listens on `127.0.0.1:5000`. For other computers, put

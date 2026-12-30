@@ -110,6 +110,12 @@ func Run(ctx context.Context, dir, dbPath string) (err error) {
 	if err := syncFile(tmp); err != nil {
 		return err
 	}
+	// The log of an updated database must not be taken for the new one's.
+	for _, ext := range []string{"-wal", "-shm"} {
+		if err := os.Remove(dbPath + ext); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
 	if err := os.Rename(tmp, dbPath); err != nil {
 		return err
 	}

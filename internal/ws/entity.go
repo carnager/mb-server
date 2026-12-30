@@ -181,7 +181,7 @@ func (q *request) loadExtras(typ string, idList []int64) {
 			var typeID sql.NullInt64
 			var p period
 			scan(append([]any{&id, &name, &sortName, &locale, &primary, &typeID}, p.dest()...)...)
-			t := q.s.name(typ+"_alias_type", typeID)
+			t := q.mem.name(typ+"_alias_type", typeID)
 			o := obj{"name": name, "sort-name": sortName, "locale": str(locale), "primary": nil, "type": t.name, "type-id": t.gid}
 			if locale.String != "" {
 				o["primary"] = primary
@@ -262,7 +262,7 @@ func (q *request) load(typ string, idList []int64) map[int64]*entity {
 		})
 	}
 	setType := func(e *entity, id sql.NullInt64) {
-		t := q.s.name(typ+"_type", id)
+		t := q.mem.name(typ+"_type", id)
 		e.fields["type"], e.fields["type-id"] = t.name, t.gid
 	}
 	var name, text sql.NullString
@@ -411,7 +411,7 @@ func (q *request) countries(areas map[int64]sql.NullInt64) map[int64]any {
 		if !a.Valid || slices.Contains(todo, a.Int64) {
 			continue
 		}
-		if c, ok := q.s.country.Load(a.Int64); ok {
+		if c, ok := q.mem.country.Load(a.Int64); ok {
 			out[a.Int64] = c
 		} else {
 			todo = append(todo, a.Int64)
@@ -439,7 +439,7 @@ func (q *request) countries(areas map[int64]sql.NullInt64) map[int64]any {
 		if q.err != nil {
 			return out
 		}
-		q.s.country.Store(area, code)
+		q.mem.country.Store(area, code)
 		out[area] = code
 	}
 	return out

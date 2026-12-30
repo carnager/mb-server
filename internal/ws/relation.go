@@ -111,7 +111,7 @@ func (q *request) relationsOf(sources map[string][]int64, skipMany bool) {
 					r := &relation{backward: backward}
 					var source, linkType int64
 					scan(append([]any{&source, &r.id, &r.link, &r.targetID, &r.entity0, &r.order, &r.sourceName, &r.tgName, &linkType}, r.period.dest()...)...)
-					r.typ = q.s.links[linkType]
+					r.typ = q.mem.links[linkType]
 					links[r.link] = r
 					targets[target] = append(targets[target], r.targetID)
 					k := key{typ + ">" + target, source}
@@ -135,7 +135,7 @@ func (q *request) relationsOf(sources map[string][]int64, skipMany bool) {
 		var link, typ int64
 		var a relAttr
 		scan(&link, &typ, &a.credited, &a.text)
-		a.linkAttr = q.s.attrs[typ]
+		a.linkAttr = q.mem.attrs[typ]
 		attrs[link] = append(attrs[link], a)
 	})
 	for _, list := range attrs {

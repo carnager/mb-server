@@ -9,7 +9,7 @@ pkgdesc='Small MusicBrainz API server for lookups, on one SQLite file'
 arch=(x86_64 aarch64)
 url='https://github.com/carnager/mb-server'
 license=(GPL-3.0-only)
-depends=(glibc)
+depends=(glibc ca-certificates)
 makedepends=('go>=2:1.27' git)
 provides=(mb-server)
 conflicts=(mb-server)

@@ -1,7 +1,7 @@
 # MusicBrainz tables we import, with columns in dump order.
 # col:kind  i=int t=text u=uuid b=bool a=int array -=skipped; "!" marks the primary key;
 # "?" skips rows where the column is null (most entities have no rating).
-annotation id:i! editor:- text:t changelog:- created:t
+annotation id:i! editor:- text:t changelog:- created:s
 area_type id:i! name:t parent:i child_order:i description:- gid:u
 area id:i! gid:u name:t type:i edits_pending:- last_updated:- begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i ended:b comment:t
 area_gid_redirect gid:u! new_id:i created:-

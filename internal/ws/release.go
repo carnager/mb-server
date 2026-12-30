@@ -25,7 +25,7 @@ func (q *request) loadReleases(run func(string, []any, func(*entity)), out map[i
 			e.sort, e.credit = name, credit
 			e.fields["title"], e.fields["barcode"], e.fields["quality"] = name, str(barcode), quality[qual]
 			e.fields["status"], e.fields["status-id"], e.fields["packaging"], e.fields["packaging-id"] = nil, nil, nil, nil
-			e.fields["text-representation"] = obj{"language": q.s.name("language", language).name, "script": q.s.name("script", script).name}
+			e.fields["text-representation"] = obj{"language": q.mem.name("language", language).name, "script": q.mem.name("script", script).name}
 			if q.inc["release-groups"] {
 				e.fields["release-group"] = nil
 			}
@@ -102,7 +102,7 @@ func (q *request) addReleaseTypes(releases map[int64]*entity) {
 		var id int64
 		var status, packaging sql.NullInt64
 		scan(&id, &status, &packaging)
-		s, p := q.s.name("release_status", status), q.s.name("release_packaging", packaging)
+		s, p := q.mem.name("release_status", status), q.mem.name("release_packaging", packaging)
 		f := releases[id].fields
 		f["status"], f["status-id"], f["packaging"], f["packaging-id"] = s.name, s.gid, p.name, p.gid
 	})
@@ -134,7 +134,7 @@ func (q *request) addGroupTypes(groups map[int64]*entity) {
 		var typ sql.NullInt64
 		var d date
 		scan(&id, &typ, &d.y, &d.m, &d.d)
-		t := q.s.name("release_group_primary_type", typ)
+		t := q.mem.name("release_group_primary_type", typ)
 		f := groups[id].fields
 		f["primary-type"], f["primary-type-id"], f["first-release-date"] = t.name, t.gid, d.String()
 	})
@@ -200,7 +200,7 @@ func (q *request) loadMedia(releases []int64) map[int64][]*medium {
 		var format sql.NullInt64
 		var name string
 		scan(&m.id, &release, &gid, &position, &format, &name, &count, &cdCount)
-		f := q.s.name("medium_format", format)
+		f := q.mem.name("medium_format", format)
 		m.fields = obj{"id": uuid(gid), "title": name, "position": position, "format": f.name, "format-id": f.gid, "track-count": cdCount}
 		if q.inc["discids"] {
 			m.fields["discs"] = []obj{}

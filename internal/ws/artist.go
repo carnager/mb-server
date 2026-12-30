@@ -27,7 +27,7 @@ func (q *request) addArtistDetails(artists map[int64]*entity) {
 		var gender sql.NullInt64
 		var at places
 		scan(append([]any{&id, &gender, &at.area, &at.begin, &at.end}, p.dest()...)...)
-		f, g, span := artists[id].fields, q.s.name("gender", gender), obj{}
+		f, g, span := artists[id].fields, q.mem.name("gender", gender), obj{}
 		p.into(span)
 		f["gender"], f["gender-id"], f["life-span"] = g.name, g.gid, span
 		f["ipis"], f["isnis"] = []string{}, []string{}

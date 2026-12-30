@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -26,14 +27,20 @@ import (
 type obj = map[string]any
 
 type Server struct {
-	db      *sql.DB
+	db  *sql.DB
+	mem atomic.Pointer[memory]
+
+	trace func(query string, args []any) // lets tests check every query
+}
+
+// memory is what is kept from the database as it was at the last Reload. A
+// request uses the same one to its end.
+type memory struct {
 	names   map[string]map[int64]named // small lookup tables by table name
 	links   map[int64]linkType
 	attrs   map[int64]linkAttr
 	country sync.Map // area id -> ISO code of the country around it, or nil
 	lists   lists
-
-	trace func(query string, args []any) // lets tests check every query
 }
 
 type named struct {
@@ -61,7 +68,7 @@ func Open(ctx context.Context, path string) (*Server, error) {
 	db.SetMaxOpenConns(runtime.GOMAXPROCS(0))
 	db.SetMaxIdleConns(runtime.GOMAXPROCS(0))
 	s := &Server{db: db}
-	if err := s.load(ctx); err != nil {
+	if err := s.Reload(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("%s: %w (has it been imported?)", path, err)
 	}
@@ -70,7 +77,8 @@ func Open(ctx context.Context, path string) (*Server, error) {
 
 func (s *Server) Close() error { return s.db.Close() }
 
-func (s *Server) load(ctx context.Context) error {
+// Reload reads the small lookup tables, at first and after an update.
+func (s *Server) Reload(ctx context.Context) error {
 	var v string
 	if err := s.db.QueryRowContext(ctx, "SELECT value FROM mb_server_meta WHERE key = 'schema_sequence'").Scan(&v); err != nil {
 		return err
@@ -78,7 +86,8 @@ func (s *Server) load(ctx context.Context) error {
 	if v != strconv.Itoa(schema.Sequence) {
 		return fmt.Errorf("database has schema %s, need %d", v, schema.Sequence)
 	}
-	s.names = map[string]map[int64]named{}
+	m := &memory{links: map[int64]linkType{}, attrs: map[int64]linkAttr{}}
+	m.names = map[string]map[int64]named{}
 	for _, t := range schema.Tables() {
 		q := ""
 		switch {
@@ -92,8 +101,8 @@ func (s *Server) load(ctx context.Context) error {
 		default:
 			continue
 		}
-		m := map[int64]named{}
-		s.names[t.Name] = m
+		table := map[int64]named{}
+		m.names[t.Name] = table
 		rows, err := s.db.QueryContext(ctx, q)
 		if err != nil {
 			return err
@@ -108,21 +117,20 @@ func (s *Server) load(ctx context.Context) error {
 				return err
 			}
 			e.name, e.gid = str(n), uuid(g)
-			m[id] = e
+			table[id] = e
 		}
 		if err := rows.Err(); err != nil {
 			return err
 		}
 	}
 	q := &request{ctx: ctx, s: s}
-	s.links, s.attrs = map[int64]linkType{}, map[int64]linkAttr{}
 	q.each("SELECT id, name, gid, entity0_cardinality, entity1_cardinality FROM link_type", nil, func(scan scanner) {
 		var id int64
 		var l linkType
 		var g []byte
 		scan(&id, &l.name, &g, &l.card0, &l.card1)
 		l.gid, _ = uuid(g).(string)
-		s.links[id] = l
+		m.links[id] = l
 	})
 	q.each(`SELECT id, name, gid, EXISTS (SELECT 1 FROM link_creditable_attribute_type WHERE attribute_type = id)
 		FROM link_attribute_type`, nil, func(scan scanner) {
@@ -131,8 +139,11 @@ func (s *Server) load(ctx context.Context) error {
 		var g []byte
 		scan(&id, &a.name, &g, &a.creditable)
 		a.gid, _ = uuid(g).(string)
-		s.attrs[id] = a
+		m.attrs[id] = a
 	})
+	if q.err == nil {
+		s.mem.Store(m)
+	}
 	return q.err
 }
 
