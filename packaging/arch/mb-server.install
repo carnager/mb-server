@@ -1,0 +1,22 @@
+post_install() {
+  cat <<'EOF'
+==> Start it:
+      systemctl enable --now mb-server
+
+    The first start downloads the MusicBrainz data by itself: 9 GB, and it needs
+    45 GB of free space. See how far it is:
+      curl localhost:5000
+
+==> Recommended: a MetaBrainz supporter token, for small weekly updates. Without
+    one, all 9 GB are downloaded anew every four weeks.
+      1. Sign up as a non-commercial supporter, free for personal use:
+           https://metabrainz.org/supporters/account-type
+      2. Create the access token in your supporter profile. It is not the token
+         of an "application":
+           https://metabrainz.org/profile
+      3. Paste it into this file and restart the service:
+           install -o mb-server -m 600 /dev/null /var/lib/mb-server/token
+           nano /var/lib/mb-server/token
+           systemctl restart mb-server
+EOF
+}

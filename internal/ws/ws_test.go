@@ -365,6 +365,21 @@ func TestSearch(t *testing.T) {
 	for _, bad := range []string{"", " ", `"open`, "a OR b", "(a b)", "arid:x", "a~"} {
 		get(t, srv, "/ws/2/artist?query="+url.QueryEscape(bad), 400)
 	}
+	for query, want := range map[string]string{
+		`releasegroup:"Album" AND artist:"Bjork"`:  "Album",
+		`releasegroup:"Single" AND artist:"guest"`: "Album", // called that is only an edition
+		`releasegroup:"Album" AND artist:"nobody"`: "",
+		`artist:"Björk"`:                           "Bootleg,Album", // the first type without a second one first
+	} {
+		if got := titles(get(t, srv, "/ws/2/release-group/?query="+url.QueryEscape(query)+"&fmt=json&limit=5", 200), "release-groups"); got != want {
+			t.Errorf("%s: got %s, want %s", query, got, want)
+		}
+	}
+	check(t, get(t, srv, "/ws/2/release-group?query=album", 200), map[string]any{"count": 1.0, "release-groups.0.score": 100.0,
+		"release-groups.0.artist-credit.0.artist.name": "Björk", "release-groups.0.first-release-date": "2001-08", "release-groups.0.count": 2.0,
+		"release-groups.0.releases.0.status": "Official"})
+	check(t, get(t, srv, "/ws/2/release-group?query=single", 200), map[string]any{"release-groups.0.score": 95.0})
+	get(t, srv, "/ws/2/release-group?query=arid:x", 400)
 	get(t, srv, "/ws/2/release?query=tracks:3", 400)
 	get(t, srv, "/ws/2/release?query="+url.QueryEscape("album AND tracks:x"), 400)
 }

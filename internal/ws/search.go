@@ -2,7 +2,9 @@ package ws
 
 import (
 	"cmp"
+	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -307,6 +309,87 @@ func (q *request) searchReleases(form url.Values) any {
 		r["track-count"] = count
 	}
 	return q.found("releases", total, offset, hits, releases)
+}
+
+// searchGroups finds release groups by title and artist, through the titles of
+// their releases: one without any, or named like none of them, is not found.
+func (q *request) searchGroups(form url.Values) any {
+	q.onlyIncs("release-group searches")
+	limit, offset := q.page(form)
+	list, _, err := parseQuery(form.Get("query"), "releasegroup", "release", "artist")
+	if err != nil && q.err == nil {
+		q.err = err
+	}
+	if q.err != nil {
+		return nil
+	}
+	title := ""
+	for _, c := range list {
+		if c.field != "artist" {
+			title = strings.TrimSpace(title + " " + c.text)
+		}
+	}
+	columns := map[string]string{"": "title", "releasegroup": "title", "release": "title", "artist": "artist"}
+	releases := q.search("release_search", "", []try{{match(list, columns, "AND", true), 100}})
+	for i := range releases {
+		releases[i].score = 100
+	}
+	releases = append(releases, q.search("release_search", "", []try{{match(list, columns, "AND", false), 90}})...)
+	scores := map[int64]int{}
+	for _, h := range releases {
+		scores[h.id] = max(scores[h.id], h.score)
+	}
+	type group struct {
+		hit
+		order, date int64
+	}
+	found := map[int64]*group{}
+	q.eachID(`SELECT ids.id, g.id, g.name, ifnull(t.child_order, 99) * 2
+			+ EXISTS (SELECT 1 FROM release_group_secondary_type_join j WHERE j.release_group = g.id), ifnull(`+sortDate("m.first_release_date_")+`, 99999999)
+		FROM ids CROSS JOIN release r ON r.id = ids.id CROSS JOIN release_group g ON g.id = r.release_group
+		LEFT JOIN release_group_meta m ON m.id = g.id
+		LEFT JOIN release_group_primary_type t ON t.id = g.type`, keysOf(scores), func(scan scanner) {
+		var release int64
+		var name string
+		var g group
+		scan(&release, &g.id, &name, &g.order, &g.date)
+		g.score = scores[release]
+		if g.score == 100 && title != "" && plain(name) != plain(title) {
+			g.score = 95 // only an edition of it is called that
+		}
+		if have := found[g.id]; have == nil || have.score < g.score {
+			found[g.id] = &g
+		}
+	})
+	// Of several with the same name albums come first, then the oldest.
+	groups := slices.SortedFunc(maps.Values(found), func(a, b *group) int {
+		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(a.order, b.order), cmp.Compare(a.date, b.date), cmp.Compare(a.id, b.id))
+	})
+	total := len(groups)
+	var hits []hit
+	for _, g := range groups[min(offset, total):min(offset+limit, total)] {
+		hits = append(hits, g.hit)
+	}
+	idList := ids(hits, func(h hit) int64 { return h.id })
+	q.inc["artist-credits"], q.inc["tags"] = true, true
+	items := q.groups(idList)
+	editions := map[int64][]obj{}
+	q.eachID("SELECT ids.id, r.gid, r.name, r.status FROM ids CROSS JOIN release r ON r.release_group = ids.id ORDER BY r.id", idList, func(scan scanner) {
+		var id int64
+		var gid []byte
+		var name string
+		var status sql.NullInt64
+		scan(&id, &gid, &name, &status)
+		o := obj{"id": uuid(gid), "title": name}
+		if s, ok := q.mem.names["release_status"][status.Int64]; ok {
+			o["status"], o["status-id"] = s.name, s.gid
+		}
+		editions[id] = append(editions[id], o)
+	})
+	for i, o := range items {
+		o["releases"], o["count"] = editions[idList[i]], len(editions[idList[i]])
+	}
+	return q.found("release-groups", total, offset, hits, items)
 }
 
 func (q *request) found(list string, total, offset int, hits []hit, items []obj) any {

@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -25,7 +26,10 @@ import (
 )
 
 // Archives are the dump files we need, in import order.
-var Archives = []string{"mbdump-derived.tar.bz2", "mbdump-cover-art-archive.tar.bz2", "mbdump.tar.bz2"}
+var Archives = []string{"mbdump-derived.tar.bz2", CoverArt, "mbdump.tar.bz2"}
+
+// CoverArt is the smallest of them.
+const CoverArt = "mbdump-cover-art-archive.tar.bz2"
 
 const (
 	batchBytes = 256 << 10
@@ -37,26 +41,83 @@ type importer struct {
 	tables map[string]*schema.Table
 	loaded map[string]bool
 	meta   map[string]string
+
+	say         func(string)
+	done, total int64 // bytes of the archives
+}
+
+// seen follows how far a file has been read.
+type seen struct {
+	*os.File
+	at atomic.Int64
+}
+
+func (s *seen) ReadAt(b []byte, off int64) (int, error) {
+	n, err := s.File.ReadAt(b, off)
+	for end := off + int64(n); ; {
+		if at := s.at.Load(); end <= at || s.at.CompareAndSwap(at, end) {
+			return n, err
+		}
+	}
 }
 
 // Run imports the archives in dir. The new database only replaces dbPath once
 // it is complete.
-func Run(ctx context.Context, dir, dbPath string) (err error) {
-	start := time.Now()
-	for _, name := range Archives {
-		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+func Run(ctx context.Context, dir, dbPath string) error {
+	tmp, err := Build(ctx, dir, dbPath, func(string) {})
+	if err != nil {
+		return err
+	}
+	return Replace(tmp, dbPath)
+}
+
+// CheckSchema reports whether this version can import the archive at path.
+func CheckSchema(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	z := bz2.NewReader(f, st.Size())
+	defer z.Close()
+	im := &importer{meta: map[string]string{}}
+	for tr := tar.NewReader(z); im.meta["schema_sequence"] == ""; {
+		h, err := tr.Next()
+		if err != nil {
+			return fmt.Errorf("looking for its schema: %w", err)
+		}
+		if err := im.info(h.Name, tr); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// Build imports the archives in dir into a new file next to dbPath and returns
+// its path. say is told how far it is.
+func Build(ctx context.Context, dir, dbPath string, say func(string)) (built string, err error) {
+	start := time.Now()
+	var total int64
+	for _, name := range Archives {
+		st, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			return "", err
+		}
+		total += st.Size()
+	}
 	tmp := dbPath + ".importing"
 	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return "", err
 	}
 	// Sorting for the big indexes spills to disk; /tmp is often too small.
 	os.Setenv("SQLITE_TMPDIR", filepath.Dir(dbPath))
 	db, err := sql.Open("sqlite", "file:"+tmp)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() {
 		db.Close()
@@ -65,9 +126,9 @@ func Run(ctx context.Context, dir, dbPath string) (err error) {
 		}
 	}()
 	db.SetMaxOpenConns(1)
-	im := &importer{db: db, tables: map[string]*schema.Table{}, loaded: map[string]bool{}, meta: map[string]string{}}
+	im := &importer{db: db, tables: map[string]*schema.Table{}, loaded: map[string]bool{}, meta: map[string]string{}, say: say, total: total}
 	stmts := []string{"PRAGMA page_size=8192", "PRAGMA journal_mode=OFF", "PRAGMA synchronous=OFF",
-		"PRAGMA locking_mode=EXCLUSIVE", "PRAGMA cache_size=-4000000", "PRAGMA threads=8",
+		"PRAGMA locking_mode=EXCLUSIVE", fmt.Sprintf("PRAGMA cache_size=-%d", cacheSize()), "PRAGMA threads=8",
 		"CREATE TABLE mb_server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID"}
 	all := schema.Tables()
 	for i := range all {
@@ -75,41 +136,50 @@ func Run(ctx context.Context, dir, dbPath string) (err error) {
 		stmts = append(stmts, all[i].Create())
 	}
 	if err := im.exec(ctx, stmts...); err != nil {
-		return err
+		return "", err
 	}
 	for _, name := range Archives {
 		if err := im.archive(ctx, filepath.Join(dir, name)); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return "", fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	// The export leaves out empty tables, which some relationship tables are.
 	// Any other table missing means the dumps are not what we expect.
 	for _, t := range all {
 		if !im.loaded[t.Name] && !strings.HasPrefix(t.Name, "l_") {
-			return fmt.Errorf("table %s is missing from the dumps", t.Name)
+			return "", fmt.Errorf("table %s is missing from the dumps", t.Name)
 		}
 	}
 	log.Printf("loaded all tables in %s, building indexes", time.Since(start).Round(time.Second))
+	var indexes []string
 	for _, t := range all {
-		if err := im.exec(ctx, t.Indexes()...); err != nil {
-			return err
-		}
+		indexes = append(indexes, t.Indexes()...)
+	}
+	if err := im.steps(ctx, "step 2 of 3, indexes", indexes); err != nil {
+		return "", err
 	}
 	log.Print("building the disc and search tables")
-	if err := im.exec(ctx, append(schema.Derived(), schema.Search()...)...); err != nil {
-		return err
+	if err := im.steps(ctx, "step 3 of 3, disc and search tables", append(schema.Derived(), schema.Search()...)); err != nil {
+		return "", err
 	}
 	for k, v := range im.meta {
 		if _, err := db.ExecContext(ctx, "INSERT INTO mb_server_meta VALUES (?, ?)", k, v); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := db.Close(); err != nil {
-		return err
+		return "", err
 	}
 	if err := syncFile(tmp); err != nil {
-		return err
+		return "", err
 	}
+	log.Printf("import finished in %s", time.Since(start).Round(time.Second))
+	return tmp, nil
+}
+
+// Replace puts a new database in the place of dbPath, which nothing may have
+// open.
+func Replace(tmp, dbPath string) error {
 	// The log of an updated database must not be taken for the new one's.
 	for _, ext := range []string{"-wal", "-shm"} {
 		if err := os.Remove(dbPath + ext); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -119,8 +189,26 @@ func Run(ctx context.Context, dir, dbPath string) (err error) {
 	if err := os.Rename(tmp, dbPath); err != nil {
 		return err
 	}
-	log.Printf("import finished in %s", time.Since(start).Round(time.Second))
 	return nil
+}
+
+// cacheSize is how much memory in KB an import may take for its cache: a third
+// of what is free, up to 4 GB.
+func cacheSize() int {
+	const most = 4_000_000
+	f, err := os.Open("/proc/meminfo")
+	if err != nil {
+		return most / 8
+	}
+	defer f.Close()
+	for s := bufio.NewScanner(f); s.Scan(); {
+		if v, ok := strings.CutPrefix(s.Text(), "MemAvailable:"); ok {
+			if kb, err := strconv.Atoi(strings.TrimSpace(strings.TrimSuffix(v, "kB"))); err == nil {
+				return min(most, kb/3)
+			}
+		}
+	}
+	return most / 8
 }
 
 func syncFile(path string) error {
@@ -130,6 +218,17 @@ func syncFile(path string) error {
 	}
 	defer f.Close()
 	return f.Sync()
+}
+
+// steps runs statements that take long.
+func (im *importer) steps(ctx context.Context, what string, stmts []string) error {
+	for i, s := range stmts {
+		im.say(fmt.Sprintf("%s: %d of %d", what, i+1, len(stmts)))
+		if err := im.exec(ctx, s); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (im *importer) exec(ctx context.Context, stmts ...string) error {
@@ -151,7 +250,23 @@ func (im *importer) archive(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	z := bz2.NewReader(f, st.Size())
+	at := &seen{File: f}
+	defer func() { im.done += st.Size() }()
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	defer func() { close(stop); <-stopped }()
+	go func(before int64) {
+		defer close(stopped)
+		for tick := time.NewTicker(time.Second); ; {
+			im.say(fmt.Sprintf("step 1 of 3, loading the tables: %d%%", (before+at.at.Load())*100/im.total))
+			select {
+			case <-stop:
+				tick.Stop()
+				return
+			case <-tick.C:
+			}
+		}
+	}(im.done)
+	z := bz2.NewReader(at, st.Size())
 	defer z.Close()
 	tr := tar.NewReader(bufio.NewReaderSize(z, 1<<20))
 	for {

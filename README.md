@@ -15,15 +15,16 @@ There is no website, no accounts, no editing and no XML.
 | `artist/<mbid>`, `release-group/<mbid>` with aliases, annotation, genres, tags, ratings and relations | done |
 | `release-group?artist=`, `release?artist=`, `release?release-group=` with `type`, `status`, `limit` and `offset` | done |
 | `discid/<id>`, with `toc=` as a fallback by track lengths (`media-format=all` adds digital releases); no CD stubs | done |
-| `artist?query=`, `release?query=` | done |
-| Weekly updates | done |
+| `artist?query=`, `release?query=`, `release-group?query=` | done |
+| Download of the data, weekly updates | done |
 
 All paths are below `/ws/2/`. What the server cannot answer, it refuses with
 status 400 instead of leaving something out.
 
 Searches take words and `"phrases"` joined by `AND`, after an optional field:
 `artist`, `name`, `alias` and `sortname` for artists; `release`, `artist` and
-`tracks` for releases. Accents and case do not matter. Artists are also found by
+`tracks` for releases; `releasegroup`, `release` and `artist` for release groups,
+which are found by the titles of their releases. Accents and case do not matter. Artists are also found by
 the names they were credited as; of several with the same name, the one with the
 most albums comes first. Release editions are listed oldest first.
 
@@ -34,49 +35,58 @@ MBID; this one does not.
 
 ## Setup
 
-Download these three files from the newest directory in
-<https://data.metabrainz.org/pub/musicbrainz/data/fullexport/> into
-`data/dumps`, all from the same export, and check them against `SHA256SUMS`:
+On Arch Linux, with the package `mb-server-git` (`packaging/arch`):
 
-    mbdump.tar.bz2  mbdump-derived.tar.bz2  mbdump-cover-art-archive.tar.bz2
-
-Then:
-
-    go build -o mb-server .
-    ./mb-server import
-    ./mb-server serve -listen 127.0.0.1:5000
-    curl 'http://127.0.0.1:5000/ws/2/release/<mbid>?inc=recordings'
-
-An import writes to `data/mb.db.importing` and replaces `data/mb.db` only when
-it is complete. Restart the server afterwards. The dumps can be deleted.
-
-## Weekly updates
-
-MetaBrainz publishes what changed every hour. Downloading that needs an access
-token, free for personal use: sign up as a non-commercial user at
-<https://metabrainz.org/supporters/account-type>, then create the token on
-<https://metabrainz.org/profile>. Put it into a file named `token` next to the
-database and restart the server, which then applies everything new whenever its
-data is a week old. That takes some minutes, and lookups go on meanwhile.
-
-An update is applied as a whole or not at all, and after a pause the server
-catches up from where it was. Only a new MusicBrainz schema, about once a year,
-needs a newer mb-server and a new import; until then the log says so and the
-data stays as it is.
-
-## As a service
-
-The Arch package `mb-server-git` (`packaging/arch`) brings a system service with
-its data in `/var/lib/mb-server`. Import as its user, or put a finished `mb.db`
-there, then start it:
-
-    sudo -u mb-server mb-server import -dumps /path/to/dumps -db /var/lib/mb-server/mb.db
-    sudo install -o mb-server -m 600 /path/to/token /var/lib/mb-server/token
     sudo systemctl enable --now mb-server
 
+Anywhere else:
+
+    CGO_ENABLED=0 go build -o mb-server .
+    ./mb-server serve
+
+The first start downloads the newest data from MetaBrainz (9 GB), checks it and
+builds the database, which takes ten minutes or more after the download. Until
+then every request is answered with how far it is, such as `curl localhost:5000`
+or a browser, and the log says it twice a minute (`journalctl -fu mb-server`). An interrupted download is continued. It takes
+45 GB of free space on an SSD, of which 26 GB stay in use.
+
+    curl 'http://127.0.0.1:5000/ws/2/artist?query=artist:radiohead&limit=1'
+
+The service keeps its data in `/var/lib/mb-server`, a server started by hand in
+`data`, or next to the file given with `-db`.
+
+### Other computers
+
 It listens on `127.0.0.1:5000`. For other computers, put
-`MB_SERVER_LISTEN=0.0.0.0:5000` into `/etc/mb-server.env`. There is no password:
-keep it inside your own network.
+`MB_SERVER_LISTEN=0.0.0.0:5000` into `/etc/mb-server.env` and restart it. There
+is no password: keep it inside your own network.
+
+## Updates
+
+Without doing anything, the data is downloaded anew every four weeks. Requests
+are answered from the old data meanwhile; both need space for that time.
+
+For small weekly updates instead, get a MetaBrainz supporter token, free for
+personal use: sign up as a non-commercial supporter at
+<https://metabrainz.org/supporters/account-type>, then create the access token
+in the supporter profile at <https://metabrainz.org/profile>. The token of an
+"application" is something else. Put it into a file named `token` next to the
+database and restart the server:
+
+    sudo install -o mb-server -m 600 /path/to/token /var/lib/mb-server/token
+    sudo systemctl restart mb-server
+
+An update is applied as a whole or not at all, and after a pause the server
+catches up from where it was. About once a year MusicBrainz changes its schema.
+The data then stays as it is until mb-server is updated, and the new version
+gets new data by itself.
+
+## Dumps you already have
+
+    ./mb-server import -dumps data/dumps -db data/mb.db
+
+builds the database from `mbdump.tar.bz2`, `mbdump-derived.tar.bz2` and
+`mbdump-cover-art-archive.tar.bz2` of the same export. Stop the server first.
 
 ## Clients
 

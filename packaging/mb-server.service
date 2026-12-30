@@ -3,8 +3,6 @@ Description=MusicBrainz API server
 Documentation=file:///usr/share/doc/mb-server-git/README.md
 Wants=network-online.target
 After=network-online.target
-# Nothing to serve before the first import.
-ConditionPathExists=/var/lib/mb-server/mb.db
 
 [Service]
 # Another address, such as 0.0.0.0:5000 for other computers: /etc/mb-server.env

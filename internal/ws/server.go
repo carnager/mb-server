@@ -75,6 +75,14 @@ func Open(ctx context.Context, path string) (*Server, error) {
 	return s, nil
 }
 
+// ErrOldSchema means that the database was made for an older MusicBrainz schema.
+var ErrOldSchema = errors.New("the database is of an older MusicBrainz schema")
+
+// Timestamp returns the time the data is from.
+func (s *Server) Timestamp(ctx context.Context) (time.Time, error) {
+	return schema.Timestamp(ctx, s.db)
+}
+
 func (s *Server) Close() error { return s.db.Close() }
 
 // Reload reads the small lookup tables, at first and after an update.
@@ -82,6 +90,9 @@ func (s *Server) Reload(ctx context.Context) error {
 	var v string
 	if err := s.db.QueryRowContext(ctx, "SELECT value FROM mb_server_meta WHERE key = 'schema_sequence'").Scan(&v); err != nil {
 		return err
+	}
+	if n, err := strconv.Atoi(v); err == nil && n < schema.Sequence {
+		return ErrOldSchema
 	}
 	if v != strconv.Itoa(schema.Sequence) {
 		return fmt.Errorf("database has schema %s, need %d", v, schema.Sequence)
@@ -159,7 +170,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ws/2/artist/{mbid}", s.handle(func(q *request, r *http.Request) any {
 		return q.lookupArtist(r.PathValue("mbid"))
 	}))
-	groups := s.handle(func(q *request, r *http.Request) any { return q.browseGroups(r.Form) })
+	groups := s.handle(func(q *request, r *http.Request) any {
+		if r.Form.Has("query") {
+			return q.searchGroups(r.Form)
+		}
+		return q.browseGroups(r.Form)
+	})
 	mux.HandleFunc("GET /ws/2/release-group", groups)
 	mux.HandleFunc("GET /ws/2/release-group/{$}", groups)
 	releases := s.handle(func(q *request, r *http.Request) any {

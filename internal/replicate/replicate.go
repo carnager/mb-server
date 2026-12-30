@@ -90,15 +90,8 @@ func (u *Updater) Run(ctx context.Context, applied func(context.Context) error) 
 
 // due reports whether the data is old enough for an update.
 func (u *Updater) due(ctx context.Context, now time.Time) (bool, error) {
-	var v string
-	if err := u.db.QueryRowContext(ctx, "SELECT value FROM mb_server_meta WHERE key = 'timestamp'").Scan(&v); err != nil {
-		return false, err
-	}
-	t, err := time.Parse("2006-01-02 15:04:05.999999-07", v)
-	if err != nil {
-		return false, fmt.Errorf("age of the data: %w", err)
-	}
-	return now.Sub(t) >= maxAge, nil
+	t, err := schema.Timestamp(ctx, u.db)
+	return err == nil && now.Sub(t) >= maxAge, err
 }
 
 // CatchUp applies every packet published since the last one.

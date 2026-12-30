@@ -15,6 +15,7 @@ provides=(mb-server)
 conflicts=(mb-server)
 source=("mb-server::git+${MB_SERVER_SRC:-$url.git}")
 sha256sums=(SKIP)
+install=mb-server.install
 
 pkgver() {
   cd mb-server
