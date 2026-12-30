@@ -27,7 +27,7 @@ const usage = `Usage:
   mb-server serve  [-listen 127.0.0.1:5000] [-db data/mb.db] [-token data/token]   answer API requests
 
 With a MetaBrainz access token in the token file, serve keeps the database up
-to date every hour.
+to date every week.
 `
 
 func main() {
@@ -48,7 +48,7 @@ func main() {
 		err = importer.Run(ctx, *dumps, *db)
 	case "serve":
 		listen := fs.String("listen", "127.0.0.1:5000", "address to listen on")
-		token := fs.String("token", "", "file with the MetaBrainz access token for hourly updates (default: token next to the database)")
+		token := fs.String("token", "", "file with the MetaBrainz access token for weekly updates (default: token next to the database)")
 		fs.Parse(os.Args[2:])
 		if *token == "" {
 			*token = filepath.Join(filepath.Dir(*db), "token")
@@ -75,7 +75,7 @@ func serve(ctx context.Context, listen, db, tokenFile string) error {
 		}
 		defer up.Close()
 	case errors.Is(err, os.ErrNotExist):
-		log.Printf("no hourly updates: there is no token in %s", tokenFile)
+		log.Printf("no weekly updates: there is no token in %s", tokenFile)
 	default:
 		return err
 	}

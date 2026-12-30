@@ -16,7 +16,7 @@ There is no website, no accounts, no editing and no XML.
 | `release-group?artist=`, `release?artist=`, `release?release-group=` with `type`, `status`, `limit` and `offset` | done |
 | `discid/<id>`, with `toc=` as a fallback by track lengths (`media-format=all` adds digital releases); no CD stubs | done |
 | `artist?query=`, `release?query=` | done |
-| Hourly updates | done |
+| Weekly updates | done |
 
 All paths are below `/ws/2/`. What the server cannot answer, it refuses with
 status 400 instead of leaving something out.
@@ -50,14 +50,14 @@ Then:
 An import writes to `data/mb.db.importing` and replaces `data/mb.db` only when
 it is complete. Restart the server afterwards. The dumps can be deleted.
 
-## Hourly updates
+## Weekly updates
 
 MetaBrainz publishes what changed every hour. Downloading that needs an access
 token, free for personal use: sign up as a non-commercial user at
 <https://metabrainz.org/supporters/account-type>, then create the token on
 <https://metabrainz.org/profile>. Put it into a file named `token` next to the
-database and restart the server, which then looks for updates every half hour.
-An hour of changes takes a few seconds, and lookups go on meanwhile.
+database and restart the server, which then applies everything new whenever its
+data is a week old. That takes some minutes, and lookups go on meanwhile.
 
 An update is applied as a whole or not at all, and after a pause the server
 catches up from where it was. Only a new MusicBrainz schema, about once a year,

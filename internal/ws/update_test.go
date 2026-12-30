@@ -11,7 +11,9 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"mb-server/internal/replicate"
 	"mb-server/internal/schema"
@@ -206,5 +208,48 @@ func TestUpdate(t *testing.T) {
 	up.Service = "http://127.0.0.1:1/"
 	if err := up.CatchUp(ctx, s.Reload); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("no connection: %v", err)
+	}
+}
+
+// The server only asks for packets once its data is a week old.
+func TestUpdateWeekly(t *testing.T) {
+	db := importFixture(t)
+	up, err := replicate.Open(context.Background(), db, "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer up.Close()
+	packet := packetOf(t, 8, 31, nil)
+	var asked atomic.Int32
+	mbz := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		if strings.HasSuffix(r.URL.Path, "/replication-info") {
+			fmt.Fprint(w, `{"last_packet":"replication-8.tar.bz2"}`)
+			return
+		}
+		w.Write(packet)
+	}))
+	defer mbz.Close()
+	up.Service = mbz.URL + "/"
+	d, err := sql.Open("sqlite", "file:"+db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	run := func(age, limit time.Duration) (applied int) {
+		at := time.Now().UTC().Add(-age).Format("2006-01-02 15:04:05.999999-07")
+		if _, err := d.Exec("INSERT OR REPLACE INTO mb_server_meta VALUES ('timestamp', ?)", at); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
+		defer cancel()
+		up.Run(ctx, func(context.Context) error { applied++; cancel(); return nil })
+		return applied
+	}
+	if n := run(6*24*time.Hour, 200*time.Millisecond); n != 0 || asked.Load() != 0 {
+		t.Errorf("after six days: %d packets, %d requests", n, asked.Load())
+	}
+	if n := run(8*24*time.Hour, 2*time.Second); n != 1 || asked.Load() != 2 {
+		t.Errorf("after eight days: %d packets, %d requests", n, asked.Load())
 	}
 }

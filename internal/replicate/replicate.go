@@ -23,8 +23,8 @@ import (
 
 const (
 	service   = "https://metabrainz.org/api/musicbrainz/"
-	interval  = 30 * time.Minute
-	afterFail = 10 * time.Minute
+	maxAge    = 7 * 24 * time.Hour // of the data, before it is updated
+	interval  = time.Hour          // between looks at its age
 	maxPacket = 1 << 30
 )
 
@@ -69,19 +69,36 @@ func Open(ctx context.Context, path, token string) (*Updater, error) {
 
 func (u *Updater) Close() error { return u.db.Close() }
 
-// Run updates the database until ctx ends and calls applied after each packet.
+// Run updates the database whenever it is a week old, until ctx ends, and calls
+// applied after each packet. It looks at the age every hour instead of waiting
+// for a week, as a timer stands still while the computer sleeps.
 func (u *Updater) Run(ctx context.Context, applied func(context.Context) error) {
 	for ctx.Err() == nil {
-		wait := interval
-		if err := u.CatchUp(ctx, applied); err != nil && ctx.Err() == nil {
+		due, err := u.due(ctx, time.Now())
+		if err == nil && due {
+			err = u.CatchUp(ctx, applied)
+		}
+		if err != nil && ctx.Err() == nil {
 			log.Printf("update: %v", err)
-			wait = afterFail
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(wait):
+		case <-time.After(interval):
 		}
 	}
+}
+
+// due reports whether the data is old enough for an update.
+func (u *Updater) due(ctx context.Context, now time.Time) (bool, error) {
+	var v string
+	if err := u.db.QueryRowContext(ctx, "SELECT value FROM mb_server_meta WHERE key = 'timestamp'").Scan(&v); err != nil {
+		return false, err
+	}
+	t, err := time.Parse("2006-01-02 15:04:05.999999-07", v)
+	if err != nil {
+		return false, fmt.Errorf("age of the data: %w", err)
+	}
+	return now.Sub(t) >= maxAge, nil
 }
 
 // CatchUp applies every packet published since the last one.
