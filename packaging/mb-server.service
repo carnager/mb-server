@@ -1,0 +1,42 @@
+[Unit]
+Description=MusicBrainz API server
+Documentation=file:///usr/share/doc/mb-server-git/README.md
+Wants=network-online.target
+After=network-online.target
+# Nothing to serve before the first import.
+ConditionPathExists=/var/lib/mb-server/mb.db
+
+[Service]
+# Another address, such as 0.0.0.0:5000 for other computers: /etc/mb-server.env
+Environment=MB_SERVER_LISTEN=127.0.0.1:5000
+EnvironmentFile=-/etc/mb-server.env
+ExecStart=/usr/bin/mb-server serve -listen ${MB_SERVER_LISTEN} -db /var/lib/mb-server/mb.db
+User=mb-server
+Group=mb-server
+Restart=on-failure
+RestartSec=5
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target

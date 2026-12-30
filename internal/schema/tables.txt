@@ -1,0 +1,227 @@
+# MusicBrainz tables we import, with columns in dump order.
+# col:kind  i=int t=text u=uuid b=bool a=int array -=skipped; "!" marks the primary key;
+# "?" skips rows where the column is null (most entities have no rating).
+annotation id:i! editor:- text:t changelog:- created:t
+area_type id:i! name:t parent:i child_order:i description:- gid:u
+area id:i! gid:u name:t type:i edits_pending:- last_updated:- begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i ended:b comment:t
+area_gid_redirect gid:u! new_id:i created:-
+area_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+area_alias id:i! area:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+area_annotation area:i! annotation:i!
+area_tag area:i! tag:i! count:i last_updated:-
+artist id:i! gid:u name:t sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i type:i area:i gender:i comment:t edits_pending:- last_updated:- ended:b begin_area:i end_area:i
+artist_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+artist_alias id:i! artist:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+artist_annotation artist:i! annotation:i!
+artist_ipi artist:i! ipi:t! edits_pending:- created:-
+artist_isni artist:i! isni:t! edits_pending:- created:-
+artist_meta id:i! rating:i? rating_count:i
+artist_tag artist:i! tag:i! count:i last_updated:-
+artist_credit id:i! name:t artist_count:i ref_count:- created:- edits_pending:- gid:u
+artist_credit_name artist_credit:i! position:i! artist:i name:t join_phrase:t
+artist_gid_redirect gid:u! new_id:i created:-
+artist_type id:i! name:t parent:i child_order:i description:- gid:u
+cdtoc id:i! discid:t freedb_id:- track_count:i leadout_offset:i track_offset:a created:-
+event id:i! gid:u name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i time:t type:i cancelled:b setlist:t comment:t edits_pending:- last_updated:- ended:b
+event_meta id:i! rating:i? rating_count:i event_art_presence:-
+event_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+event_alias id:i! event:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+event_annotation event:i! annotation:i!
+event_gid_redirect gid:u! new_id:i created:-
+event_tag event:i! tag:i! count:i last_updated:-
+event_type id:i! name:t parent:i child_order:i description:- gid:u
+gender id:i! name:t parent:i child_order:i description:- gid:u
+genre id:i! gid:u name:t comment:t edits_pending:- last_updated:-
+genre_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+genre_alias id:i! genre:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+genre_annotation genre:i! annotation:i!
+instrument_type id:i! name:t parent:i child_order:i description:- gid:u
+instrument id:i! gid:u name:t type:i edits_pending:- last_updated:- comment:t description:t
+instrument_gid_redirect gid:u! new_id:i created:-
+instrument_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+instrument_alias id:i! instrument:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+instrument_annotation instrument:i! annotation:i!
+instrument_tag instrument:i! tag:i! count:i last_updated:-
+iso_3166_1 area:i code:t!
+iso_3166_2 area:i code:t!
+iso_3166_3 area:i code:t!
+isrc id:i! recording:i isrc:t edits_pending:- created:-
+iswc id:i! work:i iswc:t edits_pending:- created:-
+l_area_area id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_artist id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_event id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_genre id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_instrument id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_area_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_artist id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_event id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_genre id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_instrument id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_artist_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_event id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_genre id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_instrument id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_event_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_genre id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_instrument id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_genre_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_instrument id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_label id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_instrument_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_label_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_place id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_place_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_recording id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_recording_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_release id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_group_release_group id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_group_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_group_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_release_group_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_series_series id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_series_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_series_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_url_url id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_url_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+l_work_work id:i! link:i entity0:i entity1:i edits_pending:- last_updated:- link_order:i entity0_credit:t entity1_credit:t
+label id:i! gid:u name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i label_code:i type:i area:i comment:t edits_pending:- last_updated:- ended:b
+label_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+label_alias id:i! label:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+label_annotation label:i! annotation:i!
+label_ipi label:i! ipi:t! edits_pending:- created:-
+label_isni label:i! isni:t! edits_pending:- created:-
+label_meta id:i! rating:i? rating_count:i
+label_gid_redirect gid:u! new_id:i created:-
+label_tag label:i! tag:i! count:i last_updated:-
+label_type id:i! name:t parent:i child_order:i description:- gid:u
+language id:i! iso_code_2t:t iso_code_2b:t iso_code_1:t name:t frequency:- iso_code_3:t
+link id:i! link_type:i begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i attribute_count:- created:- ended:b
+link_attribute link:i! attribute_type:i! created:-
+link_attribute_type id:i! parent:i root:i child_order:i gid:u name:t description:- last_updated:-
+link_creditable_attribute_type attribute_type:i!
+link_attribute_credit link:i! attribute_type:i! credited_as:t
+link_attribute_text_value link:i! attribute_type:i! text_value:t
+link_type id:i! parent:i child_order:i gid:u entity_type0:t entity_type1:t name:t description:- link_phrase:- reverse_link_phrase:- long_link_phrase:- last_updated:- is_deprecated:b has_dates:- entity0_cardinality:i entity1_cardinality:i
+medium id:i! release:i position:i format:i name:t edits_pending:- last_updated:- track_count:i gid:u
+medium_cdtoc id:i! medium:i cdtoc:i edits_pending:- last_updated:-
+medium_format id:i! name:t parent:i child_order:i year:i has_discids:b description:- gid:u
+orderable_link_type link_type:i! direction:i
+place id:i! gid:u name:t type:i address:t area:i coordinates:t comment:t edits_pending:- last_updated:- begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i ended:b
+place_alias id:i! place:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+place_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+place_annotation place:i! annotation:i!
+place_gid_redirect gid:u! new_id:i created:-
+place_meta id:i! rating:i? rating_count:i
+place_tag place:i! tag:i! count:i last_updated:-
+place_type id:i! name:t parent:i child_order:i description:- gid:u
+recording id:i! gid:u name:t artist_credit:i length:i comment:t edits_pending:- last_updated:- video:b
+recording_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+recording_alias id:i! recording:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+recording_annotation recording:i! annotation:i!
+recording_meta id:i! rating:i? rating_count:i
+recording_gid_redirect gid:u! new_id:i created:-
+recording_tag recording:i! tag:i! count:i last_updated:-
+release id:i! gid:u name:t artist_credit:i release_group:i status:i packaging:i language:i script:i barcode:t comment:t edits_pending:- quality:i last_updated:-
+release_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+release_alias id:i! release:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+release_country release:i! country:i! date_year:i date_month:i date_day:i
+release_unknown_country release:i! date_year:i date_month:i date_day:i
+release_annotation release:i! annotation:i!
+release_gid_redirect gid:u! new_id:i created:-
+release_meta id:i! date_added:- info_url:- amazon_asin:t cover_art_presence:t
+release_label id:i! release:i label:i catalog_number:t last_updated:-
+release_packaging id:i! name:t parent:i child_order:i description:- gid:u
+release_status id:i! name:t parent:i child_order:i description:- gid:u
+release_tag release:i! tag:i! count:i last_updated:-
+release_group id:i! gid:u name:t artist_credit:i type:i comment:t edits_pending:- last_updated:-
+release_group_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+release_group_alias id:i! release_group:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+release_group_annotation release_group:i! annotation:i!
+release_group_gid_redirect gid:u! new_id:i created:-
+release_group_meta id:i! release_count:i first_release_date_year:i first_release_date_month:i first_release_date_day:i rating:i rating_count:i
+release_group_tag release_group:i! tag:i! count:i last_updated:-
+release_group_primary_type id:i! name:t parent:i child_order:i description:- gid:u
+release_group_secondary_type id:i! name:t parent:i child_order:i description:- gid:u
+release_group_secondary_type_join release_group:i! secondary_type:i! created:-
+script id:i! iso_code:t iso_number:- name:t frequency:-
+series id:i! gid:u name:t comment:t type:i ordering_type:- edits_pending:- last_updated:-
+series_type id:i! name:t entity_type:t parent:i child_order:i description:- gid:u
+series_ordering_type id:i! name:t parent:i child_order:i description:- gid:u
+series_gid_redirect gid:u! new_id:i created:-
+series_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+series_alias id:i! series:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+series_annotation series:i! annotation:i!
+series_tag series:i! tag:i! count:i last_updated:-
+tag id:i! name:t ref_count:-
+track id:i! gid:u recording:i medium:i position:i number:t name:t artist_credit:i length:i edits_pending:- last_updated:- is_data_track:b
+url id:i! gid:u url:t edits_pending:- last_updated:-
+url_gid_redirect gid:u! new_id:i created:-
+work id:i! gid:u name:t type:i comment:t edits_pending:- last_updated:-
+work_language work:i! language:i! edits_pending:- created:-
+work_alias_type id:i! name:t parent:i child_order:i description:- gid:u
+work_alias id:i! work:i name:t locale:t edits_pending:- last_updated:- type:i sort_name:t begin_date_year:i begin_date_month:i begin_date_day:i end_date_year:i end_date_month:i end_date_day:i primary_for_locale:b ended:b
+work_annotation work:i! annotation:i!
+work_gid_redirect gid:u! new_id:i created:-
+work_meta id:i! rating:i? rating_count:i
+work_tag work:i! tag:i! count:i last_updated:-
+work_type id:i! name:t parent:i child_order:i description:- gid:u
+work_attribute_type id:i! name:t comment:t free_text:b parent:i child_order:i description:- gid:u
+work_attribute_type_allowed_value id:i! work_attribute_type:i value:t parent:i child_order:i description:- gid:u
+work_attribute id:i! work:i work_attribute_type:i work_attribute_type_allowed_value:i work_attribute_text:t
+art_type id:i! name:t parent:i child_order:i description:- gid:u
+cover_art id:i! release:i comment:t edit:- ordering:i date_uploaded:- edits_pending:- mime_type:- filesize:- thumb_250_filesize:- thumb_500_filesize:- thumb_1200_filesize:-
+cover_art_type id:i! type_id:i!

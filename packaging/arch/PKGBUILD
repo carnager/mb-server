@@ -1,0 +1,51 @@
+# Maintainer: Rasi <rasi@xssn.at>
+
+# Built from the git repository (MB_SERVER_SRC=file:///path/to/checkout builds a
+# local one), so the version follows the commits.
+pkgname=mb-server-git
+pkgver=r0.g0000000
+pkgrel=1
+pkgdesc='Small MusicBrainz API server for lookups, on one SQLite file'
+arch=(x86_64 aarch64)
+url='https://github.com/carnager/mb-server'
+license=(GPL-3.0-only)
+depends=(glibc)
+makedepends=('go>=2:1.27' git)
+provides=(mb-server)
+conflicts=(mb-server)
+source=("mb-server::git+${MB_SERVER_SRC:-$url.git}")
+sha256sums=(SKIP)
+
+pkgver() {
+  cd mb-server
+  printf 'r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd mb-server
+  export GOPATH="$srcdir/gopath"
+  go mod download -modcacherw
+}
+
+build() {
+  cd mb-server
+  export GOPATH="$srcdir/gopath"
+  export GOFLAGS='-mod=readonly -modcacherw'
+  CGO_ENABLED=0 go build -buildmode=pie -trimpath -ldflags='-s -w' -o mb-server .
+}
+
+check() {
+  cd mb-server
+  export GOPATH="$srcdir/gopath"
+  CGO_ENABLED=0 go test ./...
+}
+
+package() {
+  cd mb-server
+  install -Dm755 mb-server "$pkgdir/usr/bin/mb-server"
+  install -Dm644 packaging/mb-server.service -t "$pkgdir/usr/lib/systemd/system/"
+  install -Dm644 packaging/mb-server.sysusers "$pkgdir/usr/lib/sysusers.d/mb-server.conf"
+  install -Dm644 packaging/mb-server.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/mb-server.conf"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
